@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>仕様書 v1.0 | MANUAL BUILDER — DOC EDITION</title>
+<meta name="description" content="個人の無料GeminiアカウントとローカルHTMLツールだけで完結する、動画からスクショ付きWord・Googleドキュメントマニュアルを半自動作成する仕組み（第1弾・ドキュメント版）の詳細仕様書です。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+Mono:wght@400;500&family=Outfit:wght@400;600;700&family=Work+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  /* =============================================
+     RESET & BASE
+  ============================================= */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --color-main:       #262626;
+    --color-base:       #FFFFFF;
+    --color-sub:        #F0F0F0;
+    --color-text:       #262626;
+    --color-text-sub:   #6B6B6B;
+    --color-border:     rgba(26, 26, 26, 0.14);
+    --color-border-strong: rgba(26, 26, 26, 0.28);
+    --color-main-light: #F0F0F0;
+
+    --font-jp:     'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic Medium', 'Yu Gothic', 'Meiryo', sans-serif;
+    --font-accent: 'Outfit', var(--font-jp);
+    --font-body:   'Work Sans', var(--font-jp);
+    --font-mono:   'Noto Sans Mono', 'Consolas', 'Courier New', monospace;
+    --sidebar-width: 260px;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.8;
+    color: var(--color-text);
+    background: var(--color-sub);
+    min-height: 100vh;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-main);
+    outline-offset: 2px;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    color: var(--color-main);
+  }
+
+  /* =============================================
+     LAYOUT SHELL
+  ============================================= */
+  .layout {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* =============================================
+     SIDEBAR
+  ============================================= */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    height: 100vh;
+    background: var(--color-base);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 100;
+    border-right: 1px solid var(--color-border);
+  }
+
+  .sidebar__brand {
+    padding: 24px 24px 16px;
+    border-bottom: 1px solid var(--color-border);
+    flex-shrink: 0;
+  }
+
+  .sidebar__app-name {
+    font-family: var(--font-accent);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--color-main);
+    text-transform: uppercase;
+    text-decoration: none;
+    display: block;
+  }
+
+  .sidebar__doc-type {
+    font-size: 12px;
+    color: var(--color-text-sub);
+    letter-spacing: 0.05em;
+    margin-top: 4px;
+  }
+
+  .sidebar__nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 0 24px;
+  }
+
+  .sidebar__nav::-webkit-scrollbar { width: 4px; }
+  .sidebar__nav::-webkit-scrollbar-track { background: transparent; }
+  .sidebar__nav::-webkit-scrollbar-thumb { background: var(--color-border); }
+
+  .nav__section-label {
+    font-family: var(--font-accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--color-text-sub);
+    text-transform: uppercase;
+    padding: 16px 24px 6px;
+  }
+
+  .nav__item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 24px;
+    font-family: var(--font-accent);
+    font-size: 14px;
+    color: var(--color-text-sub);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    border-left: 3px solid transparent;
+  }
+
+  .nav__item:hover {
+    background: var(--color-sub);
+    color: var(--color-main);
+  }
+
+  .nav__item.is-active {
+    background: var(--color-main-light);
+    color: var(--color-main);
+    border-left-color: var(--color-main);
+    font-weight: 700;
+  }
+
+  .nav__item-num {
+    font-family: var(--font-accent);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--color-main);
+    opacity: 0.6;
+    min-width: 20px;
+  }
+
+  .nav__item.is-active .nav__item-num { opacity: 1; }
+
+  /* =============================================
+     MAIN CONTENT
+  ============================================= */
+  .main {
+    margin-left: var(--sidebar-width);
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* =============================================
+     PAGE HEADER (HERO)
+  ============================================= */
+  .page-header {
+    background: var(--color-main);
+    padding: 48px 64px;
+  }
+
+  .page-header__eyebrow {
+    font-family: var(--font-accent);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    color: #A3A3A3;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .page-header__title {
+    font-family: var(--font-accent);
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--color-base);
+    letter-spacing: 0.05em;
+    line-height: 1.2;
+  }
+
+  .page-header__subtitle {
+    font-size: 16px;
+    color: #D4D4D4;
+    margin-top: 8px;
+    font-weight: 500;
+  }
+
+  .page-header__meta {
+    display: flex;
+    gap: 24px;
+    margin-top: 32px;
+    flex-wrap: wrap;
+  }
+
+  .meta-badge {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .meta-badge__label {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: #A3A3A3;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .meta-badge__value {
+    font-family: var(--font-accent);
+    font-size: 14px;
+    color: var(--color-base);
+    font-weight: 600;
+  }
+
+  /* =============================================
+     CONTENT AREA
+  ============================================= */
+  .content {
+    padding: 48px 64px;
+  }
+
+  /* =============================================
+     APP CARD (Section 0)
+  ============================================= */
+  .app-card {
+    background: var(--color-base);
+    padding: 40px;
+    margin-bottom: 48px;
+    border-left: 6px solid var(--color-main);
+  }
+
+  .app-card__title {
+    font-family: var(--font-accent);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--color-main);
+    text-transform: uppercase;
+    margin-bottom: 24px;
+  }
+
+  .app-card__table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .app-card__table tr {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .app-card__table tr:last-child { border-bottom: none; }
+
+  .app-card__table th {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-text-sub);
+    letter-spacing: 0.05em;
+    padding: 12px 16px 12px 0;
+    text-align: left;
+    white-space: nowrap;
+    width: 145px;
+    vertical-align: top;
+  }
+
+  .app-card__table td {
+    font-size: 16px;
+    color: var(--color-text);
+    padding: 12px 0;
+    vertical-align: top;
+  }
+
+  .tech-tag {
+    display: inline-block;
+    background: var(--color-sub);
+    color: var(--color-main);
+    font-size: 14px;
+    padding: 3px 10px;
+    font-family: var(--font-accent);
+    font-weight: 600;
+    margin: 2px 4px 2px 0;
+  }
+
+  /* =============================================
+     DATA TABLE (白カード内テーブル・外枠なし)
+  ============================================= */
+  .data-table-wrap {
+    background: var(--color-base);
+    padding: 24px 32px;
+    overflow-x: auto;
+  }
+
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 600px;
+  }
+
+  .data-table th {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-text-sub);
+    letter-spacing: 0.04em;
+    padding: 12px 16px 12px 0;
+    text-align: left;
+    border-bottom: 2px solid var(--color-main);
+    white-space: nowrap;
+  }
+
+  .data-table td {
+    font-size: 15px;
+    color: var(--color-text);
+    padding: 14px 16px 14px 0;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: top;
+    line-height: 1.75;
+  }
+
+  .data-table tr:last-child td { border-bottom: none; }
+
+  /* =============================================
+     SECTION
+  ============================================= */
+  .spec-section {
+    margin-bottom: 40px;
+    scroll-margin-top: 24px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--color-main);
+  }
+
+  .section-num {
+    font-family: var(--font-accent);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--color-main);
+    opacity: 0.4;
+  }
+
+  .section-title {
+    font-family: var(--font-accent);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--color-text);
+    letter-spacing: 0.02em;
+  }
+
+  .section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* =============================================
+     ACCORDION (枠線なし・白面のみ)
+  ============================================= */
+  .accordion {
+    background: var(--color-base);
+    overflow: hidden;
+  }
+
+  .accordion__trigger {
+    width: 100%;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 24px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    gap: 12px;
+    transition: background 0.15s;
+  }
+
+  .accordion__trigger:hover { background: var(--color-main-light); }
+
+  .accordion__trigger-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .accordion__tag {
+    font-family: var(--font-accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    white-space: nowrap;
+    background: var(--color-sub);
+    color: var(--color-text-sub);
+  }
+
+  .accordion__title {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--color-text);
+  }
+
+  .accordion__icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: var(--color-main);
+    transition: transform 0.25s ease;
+  }
+
+  .accordion.is-open .accordion__icon { transform: rotate(180deg); }
+
+  .accordion__body {
+    display: none;
+    padding: 12px 24px 24px;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .accordion.is-open .accordion__body { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .accordion__body p {
+    font-size: 16px;
+    line-height: 1.9;
+    color: var(--color-text);
+    margin-bottom: 12px;
+  }
+
+  .accordion__body p:last-child { margin-bottom: 0; }
+
+  .accordion__body ul {
+    list-style: none;
+    margin-top: 8px;
+    margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .accordion__body ul:last-child { margin-bottom: 0; }
+
+  .accordion__body li {
+    font-size: 16px;
+    line-height: 1.8;
+    color: var(--color-text);
+    padding-left: 16px;
+    position: relative;
+  }
+
+  .accordion__body li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 13px;
+    width: 5px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.5;
+  }
+
+  /* =============================================
+     SPEC BLOCKS (透明背景＋左縦線4pxのみ)
+  ============================================= */
+  .block-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .spec-block {
+    padding: 16px 24px;
+    background: transparent;
+    border-left: 4px solid var(--color-main);
+  }
+
+  .spec-block--boxed {
+    padding: 24px;
+    background: var(--color-base);
+    border: none;
+  }
+
+  .accordion + .spec-block,
+  .accordion + .block-grid,
+  .data-table-wrap + .block-grid {
+    margin-top: 16px;
+  }
+
+  .spec-block__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .spec-block__icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: var(--color-main);
+  }
+
+  .spec-block__label {
+    font-family: var(--font-accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--color-main);
+  }
+
+  .spec-block ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .spec-block li {
+    font-size: 16px;
+    line-height: 1.7;
+    color: var(--color-text);
+    padding-left: 14px;
+    position: relative;
+  }
+
+  .spec-block li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 12px;
+    width: 5px;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.5;
+  }
+
+  /* =============================================
+     ARCHITECTURE DIAGRAM (白面＋余白で整理・枠線なし)
+  ============================================= */
+  .arch-diagram {
+    background: var(--color-base);
+    padding: 28px 24px;
+  }
+
+  .arch-diagram__caption {
+    font-family: var(--font-accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--color-text-sub);
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+
+  .arch-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .arch-node {
+    padding: 20px;
+    background: var(--color-sub);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .arch-node__badge {
+    display: inline-block;
+    font-family: var(--font-accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    background: var(--color-main);
+    color: var(--color-base);
+    width: fit-content;
+  }
+
+  .arch-node__title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-main);
+    line-height: 1.4;
+  }
+
+  .arch-node__desc {
+    font-size: 14px;
+    color: var(--color-text-sub);
+    line-height: 1.65;
+  }
+
+  .arch-node__io {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+    font-size: 13px;
+    color: var(--color-text);
+  }
+
+  .arch-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-main);
+  }
+
+  .arch-arrow svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* =============================================
+     FLOW DIAGRAM
+  ============================================= */
+  .flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    background: var(--color-base);
+    padding: 24px 24px 32px;
+  }
+
+  .flow-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+  }
+
+  .flow-step__left {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    align-self: stretch;
+  }
+
+  .flow-step__num {
+    width: 32px;
+    height: 32px;
+    background: var(--color-main);
+    color: var(--color-base);
+    font-family: var(--font-accent);
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .flow-step__line {
+    width: 2px;
+    flex: 1;
+    min-height: 32px;
+    background: var(--color-border);
+    margin: 0 auto;
+  }
+
+  .flow-step:last-child .flow-step__line { display: none; }
+
+  .flow-step__content {
+    padding-top: 0;
+    padding-bottom: 32px;
+  }
+
+  .flow-step:last-child .flow-step__content { padding-bottom: 0; }
+
+  .flow-step__title {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--color-text);
+    margin-bottom: 4px;
+    line-height: 1.3;
+  }
+
+  .flow-step__desc {
+    font-size: 16px;
+    color: var(--color-text-sub);
+    line-height: 1.75;
+  }
+
+  /* =============================================
+     CONCLUSION CARD (Section 7)
+  ============================================= */
+  .conclusion-card {
+    background: var(--color-base);
+    padding: 32px 24px;
+    line-height: 2;
+  }
+
+  .conclusion-card p {
+    margin-bottom: 16px;
+  }
+
+  .conclusion-card p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* =============================================
+     PAGE FOOTER
+  ============================================= */
+  .page-footer {
+    padding: 32px 64px 48px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--color-text-sub);
+  }
+
+  /* =============================================
+     PROGRESS BAR
+  ============================================= */
+  .reading-progress {
+    position: fixed;
+    top: 0;
+    left: var(--sidebar-width);
+    right: 0;
+    height: 3px;
+    background: var(--color-border);
+    z-index: 200;
+  }
+
+  .reading-progress__bar {
+    height: 100%;
+    background: var(--color-main);
+    width: 0%;
+    transition: width 0.1s linear;
+  }
+
+  /* =============================================
+     MOBILE CONTROLS & OVERLAY
+  ============================================= */
+  .menu-toggle {
+    display: none;
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    background: var(--color-main);
+    color: #fff;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 300;
+    border: none;
+  }
+
+  .scroll-top-btn {
+    display: none;
+    position: fixed;
+    bottom: 24px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    background: var(--color-main);
+    color: #fff;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 200;
+    border: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+
+  .scroll-top-btn.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 99;
+  }
+  .overlay.is-active { display: block; }
+
+  /* =============================================
+     RESPONSIVE — デスクトップファースト 4段階
+  ============================================= */
+
+  /* XL: 大画面（1440px 以上） */
+  @media (min-width: 1440px) {
+    :root { --sidebar-width: 280px; }
+    .content { padding: 56px 80px; }
+    .page-header { padding: 56px 80px; }
+    .page-footer { padding: 24px 80px; }
+  }
+
+  /* M: タブレット（768–1023px） */
+  @media (max-width: 1023px) {
+    :root { --sidebar-width: 220px; }
+    .content { padding: 32px 40px; }
+    .page-header { padding: 40px; }
+    .page-footer { padding: 20px 40px; }
+    .block-grid { grid-template-columns: 1fr; }
+    .arch-grid { grid-template-columns: 1fr; }
+    .arch-arrow {
+      transform: rotate(90deg);
+      padding: 4px 0;
+    }
+  }
+
+  /* S: スマホ（767px 以下） */
+  @media (max-width: 767px) {
+    .sidebar {
+      transform: translateX(-100%);
+      transition: transform 0.3s ease;
+    }
+    .sidebar.is-open { transform: translateX(0); }
+
+    .main { margin-left: 0; }
+    .reading-progress { left: 0; }
+    .page-header { padding: 56px 20px 32px; }
+    .page-header__title { font-size: 24px; }
+    .section-title { font-size: 16px; }
+    .section-num { font-size: 18px; }
+    .accordion__title, .flow-step__title { font-size: 14px; }
+    .accordion__body p, .accordion__body li, .spec-block li, .flow-step__desc, .app-card__table td, .data-table td { font-size: 14px; }
+    .nav__item, .app-card__table th, .data-table th, .meta-badge__value, .tech-tag, .flow-step__num { font-size: 13px; }
+    .sidebar__doc-type, .nav__section-label, .nav__item-num, .meta-badge__label, .accordion__tag, .spec-block__label { font-size: 11px; }
+    .content { padding: 24px 20px; }
+    .app-card { padding: 24px 20px; margin-bottom: 32px; }
+    .app-card__table th, .app-card__table td { display: block; width: 100%; padding: 4px 0; }
+    .app-card__table th { padding-top: 12px; }
+    .app-card__table td { padding-bottom: 12px; }
+    .block-grid { grid-template-columns: 1fr; }
+
+    .page-footer {
+      padding: 16px 20px 24px;
+      flex-direction: column;
+      gap: 4px;
+      text-align: center;
+      font-size: 11px;
+    }
+
+    .menu-toggle { display: flex; }
+    .scroll-top-btn { display: flex; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+
+  /* =============================================
+     PRINT
+  ============================================= */
+  @media print {
+    .sidebar, .reading-progress, .menu-toggle, .scroll-top-btn { display: none !important; }
+    .main { margin-left: 0; }
+    body { background: #ffffff; }
+    .accordion__body { display: block !important; }
+    .accordion__icon { display: none; }
+    .page-header { background: none; padding: 0 0 24px; border-bottom: 2px solid #000; }
+    .page-header__title, .page-header__subtitle { color: #000; }
+    .page-header__eyebrow, .meta-badge__label { color: #666; }
+    .meta-badge__value { color: #000; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 読書進捗バー -->
+<div class="reading-progress" role="progressbar" aria-label="読書進捗">
+  <div class="reading-progress__bar" id="progressBar"></div>
+</div>
+
+<!-- モバイルオーバーレイ -->
+<div class="overlay" id="overlay"></div>
+
+<!-- メニューボタン（SP時・右上固定：Lucide menu） -->
+<button type="button" class="menu-toggle" id="menuToggle" aria-label="目次を開く" aria-expanded="false" aria-controls="sidebar">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+</button>
+
+<!-- トップへ戻るボタン（SP時・右下固定：Lucide chevron-up） -->
+<button type="button" class="scroll-top-btn" id="scrollTopBtn" aria-label="ページ先頭に戻る">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+</button>
+
+<div class="layout">
+
+  <!-- ======= SIDEBAR ======= -->
+  <aside class="sidebar" id="sidebar" role="navigation" aria-label="目次">
+    <div class="sidebar__brand">
+      <a href="#top" class="sidebar__app-name">MANUAL BUILDER</a>
+      <div class="sidebar__doc-type">プロダクト仕様書 v1.0</div>
+    </div>
+
+    <nav class="sidebar__nav">
+      <div class="nav__section-label">Overview</div>
+      <a class="nav__item" href="#sec-0" id="nav-0">
+        <span class="nav__item-num">00</span>基本情報
+      </a>
+
+      <div class="nav__section-label">Requirements</div>
+      <a class="nav__item" href="#sec-1" id="nav-1">
+        <span class="nav__item-num">01</span>概要・設計背景
+      </a>
+      <a class="nav__item" href="#sec-2" id="nav-2">
+        <span class="nav__item-num">02</span>構成とセキュリティ
+      </a>
+
+      <div class="nav__section-label">Specification</div>
+      <a class="nav__item" href="#sec-3" id="nav-3">
+        <span class="nav__item-num">03</span>主な機能・仕様
+      </a>
+      <a class="nav__item" href="#sec-4" id="nav-4">
+        <span class="nav__item-num">04</span>UI / UX の工夫
+      </a>
+      <a class="nav__item" href="#sec-5" id="nav-5">
+        <span class="nav__item-num">05</span>技術的工夫
+      </a>
+
+      <div class="nav__section-label">Architecture</div>
+      <a class="nav__item" href="#sec-6" id="nav-6">
+        <span class="nav__item-num">06</span>処理フロー
+      </a>
+
+      <div class="nav__section-label">Conclusion</div>
+      <a class="nav__item" href="#sec-7" id="nav-7">
+        <span class="nav__item-num">07</span>おわりに
+      </a>
+    </nav>
+  </aside>
+
+  <!-- ======= MAIN ======= -->
+  <div class="main" id="top">
+
+    <!-- PAGE HEADER -->
+    <header class="page-header">
+      <div class="page-header__eyebrow">PRODUCT SPECIFICATION — DOC EDITION</div>
+      <h1 class="page-header__title">MANUAL BUILDER — DOC EDITION</h1>
+      <div class="page-header__subtitle">個人の無料Gemini × ローカルHTMLツールだけで完結する「動画 → 画像・赤枠付きマニュアル」半自動作成システム（第1弾・ドキュメント版）</div>
+      <div class="page-header__meta">
+        <div class="meta-badge">
+          <span class="meta-badge__label">Version</span>
+          <span class="meta-badge__value">v1.0</span>
+        </div>
+        <div class="meta-badge">
+          <span class="meta-badge__label">Fact-Check</span>
+          <span class="meta-badge__value">2026-11</span>
+        </div>
+        <div class="meta-badge">
+          <span class="meta-badge__label">Tech Stack</span>
+          <span class="meta-badge__value">Gemini / HTML / JavaScript / Python</span>
+        </div>
+        <div class="meta-badge">
+          <span class="meta-badge__label">Output</span>
+          <span class="meta-badge__value">Word (.docx) / Google Docs</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENT -->
+    <main class="content">
+
+      <!-- ================================
+           SECTION 0: 基本情報
+      ================================ -->
+      <section class="spec-section" id="sec-0" aria-labelledby="title-0">
+        <div class="section-header">
+          <span class="section-num">00</span>
+          <h2 class="section-title" id="title-0">基本情報</h2>
+        </div>
+
+        <div class="app-card">
+          <div class="app-card__title">Quick Summary</div>
+          <table class="app-card__table">
+            <tbody>
+              <tr>
+                <th>概要</th>
+                <td>PC操作を録画した動画から、赤枠注釈入りのスクリーンショット画像が各手順の下に配置されたWord／Googleドキュメント形式の作業マニュアルを半自動作成する仕組み</td>
+              </tr>
+              <tr>
+                <th>想定対象者</th>
+                <td>個人ユーザー（無料／有料Geminiアカウント）、事務職・営業職などの非エンジニア、社内でClaude CodeやCodex（PC上で自律的に作業するAIエージェント）を使えない環境の方</td>
+              </tr>
+              <tr>
+                <th>構成ファイル</th>
+                <td>
+                  <span class="tech-tag">manual-step1-video-analysis.zip</span>
+                  <span class="tech-tag">manual-step2-frame-snap.html</span>
+                  <span class="tech-tag">manual-step3-word-builder.zip</span>
+                </td>
+              </tr>
+              <tr>
+                <th>使用技術・環境</th>
+                <td>
+                  <span class="tech-tag">ブラウザ版 Gemini（スキル機能）</span>
+                  <span class="tech-tag">HTML / Canvas</span>
+                  <span class="tech-tag">JSZip</span>
+                  <span class="tech-tag">Python</span>
+                </td>
+              </tr>
+              <tr>
+                <th>最大の特徴</th>
+                <td>専用SaaS（クラウドサービス）や有料API（外部システムと連携する窓口）が一切不要。画像切り出し工程をPC内完結のローカルHTMLに分離し、無料枠節約と安全性を両立</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="block-grid">
+          <div class="spec-block">
+            <div class="spec-block__head">
+              <!-- Lucide check-circle-2 -->
+              <svg class="spec-block__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+              <div class="spec-block__label">前提条件（2026年11月時点）</div>
+            </div>
+            <ul>
+              <li>マニュアル化したいPC操作を録画した動画（MP4、WebM、MOVなど）が手元にあること</li>
+              <li>個人向けGeminiでスキル機能を使うため、設定の「アクティビティ（利用履歴の保存設定）」がオンであること</li>
+              <li>法人向けGoogle Workspace（法人向けグループウェア）でスキル未対応の場合は、Gem機能への設定転記で応用可能</li>
+            </ul>
+          </div>
+          <div class="spec-block">
+            <div class="spec-block__head">
+              <!-- Lucide alert-triangle -->
+              <svg class="spec-block__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              <div class="spec-block__label">制約・スコープ外（2026年11月時点）</div>
+            </div>
+            <ul>
+              <li>無料プランで読み込める動画の上限は合計5分まで（1ファイル最大2GB、有料プランは最大1時間）</li>
+              <li>Geminiチャットの1回あたりのファイル添付上限は最大10件まで（11枚以上は分割送信が必要）</li>
+              <li>WordやGoogleドキュメントは静止画中心のため、動画プレーヤーの直接埋め込みは非対応</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================
+           SECTION 1: 概要・設計背景
+      ================================ -->
+      <section class="spec-section" id="sec-1" aria-labelledby="title-1">
+        <div class="section-header">
+          <span class="section-num">01</span>
+          <h2 class="section-title" id="title-1">概要・設計背景</h2>
+        </div>
+
+        <div class="section-body">
+          <div class="arch-diagram">
+            <div class="arch-diagram__caption">3-Step Hybrid Architecture</div>
+            <div class="arch-grid">
+              <div class="arch-node">
+                <span class="arch-node__badge">STEP 01 / GEMINI</span>
+                <div class="arch-node__title">動画分析・手順書作成</div>
+                <p class="arch-node__desc">録画動画をGeminiで解析し、初心者向け手順書とコピペ用タイムスタンプ一覧を生成。</p>
+                <div class="arch-node__io"><strong>入出力：</strong>動画 → 手順書 ＋ 時刻一覧</div>
+              </div>
+
+              <div class="arch-arrow" aria-hidden="true">
+                <!-- Lucide arrow-right -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </div>
+
+              <div class="arch-node">
+                <span class="arch-node__badge">STEP 02 / LOCAL HTML</span>
+                <div class="arch-node__title">FrameSnap（画像一括抽出）</div>
+                <p class="arch-node__desc">PCブラウザ内だけで時刻どおりに静止画を一括切り出し。±0.5秒調整・手動赤枠にも対応。</p>
+                <div class="arch-node__io"><strong>入出力：</strong>元動画 ＋ 時刻 → 画像ZIP</div>
+              </div>
+
+              <div class="arch-arrow" aria-hidden="true">
+                <!-- Lucide arrow-right -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+              </div>
+
+              <div class="arch-node">
+                <span class="arch-node__badge">STEP 03 / GEMINI</span>
+                <div class="arch-node__title">自動赤枠＆Word統合</div>
+                <p class="arch-node__desc">Python（汎用プログラム言語）で操作箇所に自動赤枠を描画し、見出し直下へ画像を挿入。</p>
+                <div class="arch-node__io"><strong>入出力：</strong>文章 ＋ 画像 → Word完成</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="accordion is-open" id="acc-1-1">
+            <button type="button" class="accordion__trigger" aria-expanded="true" aria-controls="body-1-1">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">概要</span>
+                <span class="accordion__title">何を作ったか（第1弾・ドキュメント版の全体像）</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-1-1">
+              <p>これまで手作業で行っていた「動画を一時停止 → スクリーンショット撮影 → トリミング → 赤枠付け → Wordへ貼り付け → 手順説明の執筆」という一連の作業を、<strong>個人のGeminiアカウントと1つのローカルHTMLファイル（PC上で動くブラウザツール）だけで半自動化</strong>する仕組みを構築しました。</p>
+              <p>構成ファイルはGeminiに登録する設定ファイル（スキルZIP）2つと、自分のPCで開くツール1つの計3点です。最終成果物としてWordが出力され、Googleドライブへ保存して「Googleドキュメントとして保存」を選べば、画像付きのままGoogleドキュメントへもそのまま変換できます。</p>
+            </div>
+          </div>
+
+          <div class="accordion" id="acc-1-2">
+            <button type="button" class="accordion__trigger" aria-expanded="false" aria-controls="body-1-2">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">設計理由</span>
+                <span class="accordion__title">なぜ「完全自動」ではなく「3ステップ分割」にしたか</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-1-2">
+              <p>非エンジニアの業務環境では、情シス（情報システム部門）の制限や開発環境未整備により自律型AIエージェントが使えないため、ブラウザだけで完結する個人向けGeminiを前提としました。当初は「動画1回で画像入りWordを一発生成」を目指しましたが、2026年11月時点のブラウザ版Geminiを実機検証したところ、以下の3つの制約により1回完結を断念しました。</p>
+              <ul>
+                <li><strong>動画から直接静止画を切り出せない</strong>：通常チャットに動画を添付しても、Gemini裏側のPython実行環境（安全のため隔離された計算スペース）から動画ファイルを直接読み込んで静止画を切り出す処理が標準サポートされていません。</li>
+                <li><strong>公式のWord直接生成では画像を差し込めない</strong>：Geminiの公式機能であるWord直接出力は文章や表の構造化が中心で、手元のスクリーンショットを各手順の下へ自動挿入する用途にはそのまま使えません。</li>
+                <li><strong>スキル機能とCanvasの併用不可</strong>：スキル機能を使うターンでは、Canvas（チャット横で文書やアプリを編集する機能）やDeep Research等を同時にオンにできず、オンにするとスキルが無効化されます。</li>
+              </ul>
+              <p>これらを突破するため、<strong>「①文章化（Gemini）→ ②画像抽出（PC内ツール）→ ③自動赤枠＆Word統合（Gemini）」の3工程に分割</strong>する半自動設計を採用し、無料プランでも確実に完走できる再現性を確保しました。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================
+           SECTION 2: 構成とセキュリティ
+      ================================ -->
+      <section class="spec-section" id="sec-2" aria-labelledby="title-2">
+        <div class="section-header">
+          <span class="section-num">02</span>
+          <h2 class="section-title" id="title-2">構成とセキュリティ設計</h2>
+        </div>
+
+        <div class="section-body">
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ファイル名</th>
+                  <th>種別</th>
+                  <th>動作場所</th>
+                  <th>役割と設計上の位置づけ</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>manual-step1-video-analysis.zip</code></td>
+                  <td>Geminiスキル</td>
+                  <td>ブラウザ版Gemini（Googleサーバー）</td>
+                  <td>5分以内の操作動画を解析し、初心者向けの手順書とコピペ用タイムスタンプ一覧を出力。ZIPのままアップロード可能。</td>
+                </tr>
+                <tr>
+                  <td><code>manual-step2-frame-snap.html</code></td>
+                  <td>単一HTMLツール</td>
+                  <td>自分のPCのブラウザ（完全ローカル）</td>
+                  <td>タイムスタンプ一覧と元動画からスクショを一括抽出。±0.5秒の微調整、手動赤枠描画、ZIP一括／個別連続DLに対応。</td>
+                </tr>
+                <tr>
+                  <td><code>manual-step3-word-builder.zip</code></td>
+                  <td>Geminiスキル</td>
+                  <td>ブラウザ版Gemini（Googleサーバー）</td>
+                  <td>手順書とスクショを受け取り、Pythonで操作対象へ自動赤枠を描画してWordを生成。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="block-grid">
+            <div class="spec-block">
+              <div class="spec-block__head">
+                <!-- Lucide shield-check -->
+                <svg class="spec-block__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+                <div class="spec-block__label">完全ローカル処理（PC内のみ）</div>
+              </div>
+              <ul>
+                <li><strong>対象</strong>：ステップ2（<code>manual-step2-frame-snap.html</code>）のみ。</li>
+                <li>HTMLの動画再生機能・Canvas（ブラウザ描画機能）・JSZip（ZIP圧縮機能）によりPC内で完結。</li>
+                <li><strong>動画データや切り出したスクショ画像が外部サーバーへ送信されることは一切ありません。</strong></li>
+                <li>画面を開く瞬間のみ見た目や書体・ZIP部品をCDN（ネット上からプログラム部品を読み込む仕組み）から取得しますが、データの中身は送信されません。</li>
+              </ul>
+            </div>
+
+            <div class="spec-block">
+              <div class="spec-block__head">
+                <!-- Lucide cloud -->
+                <svg class="spec-block__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+                <div class="spec-block__label">Googleサーバーへ送信される部分</div>
+              </div>
+              <ul>
+                <li><strong>対象</strong>：ステップ1（動画分析）とステップ3（Word組み立て）。</li>
+                <li>ステップ1では「元動画」、ステップ3では「手順書テキストとスクショ画像」がブラウザ版Geminiへアップロードされます。</li>
+                <li>個人向けアカウントでスキル機能を使うには「アクティビティ」をオンにする必要があり、入力データがGoogleのサービス改善等に使われる可能性があります。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="spec-block spec-block--boxed">
+            <div class="spec-block__head">
+              <!-- Lucide lock -->
+              <svg class="spec-block__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="0" ry="0"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <div class="spec-block__label">個人アカウントで安全に運用するための3つのルール</div>
+            </div>
+            <ul>
+              <li><strong>社外秘・個人情報・パスワードが映る動画は上げない</strong>：顧客名・住所・社内システム機密・ログイン情報を含む動画はステップ1にアップロードせず、公開可能な画面やテストデータを使用します。</li>
+              <li><strong>画像を再送信したくない場合はステップ3をスキップする</strong>：ステップ2で切り出した画像をGeminiへ送りたくない場合は、ステップ1のGoogleドキュメントへPCフォルダから直接画像をドラッグ＆ドロップして仕上げます。</li>
+              <li><strong>動画は操作単位で短く区切る</strong>：長尺の操作は短い単位に分けて録画し、必要な操作範囲だけを処理します。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================
+           SECTION 3: 主な機能・仕様
+      ================================ -->
+      <section class="spec-section" id="sec-3" aria-labelledby="title-3">
+        <div class="section-header">
+          <span class="section-num">03</span>
+          <h2 class="section-title" id="title-3">主な機能・仕様</h2>
+        </div>
+
+        <div class="section-body">
+          <div class="accordion is-open" id="acc-3-1">
+            <button type="button" class="accordion__trigger" aria-expanded="true" aria-controls="body-3-1">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">STEP 1</span>
+                <span class="accordion__title">動画分析・手順書＆タイムスタンプ生成スキル（v1.0）</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-3-1">
+              <p>呼び出し名 <code>manual-step1-video-analysis</code> としてGeminiに登録するスキルです。5分以内の操作動画を読み込み、タイトル・概要・事前準備・時系列の操作手順を作成します。</p>
+              <ul>
+                <li><strong>本文の可読性向上</strong>：各手順の本文にはタイムスタンプを書かず、画面表記を「」で忠実に再現して見やすい手順書を出力します。</li>
+                <li><strong>コピペ用タイムスタンプ一覧の自動出力</strong>：回答の最末尾に、FrameSnapへそのまま貼り付けできるプレーンテキスト形式（行頭記号なし・<code>MM:SS 作業名</code> の改行区切り）をコードブロックで出力します。</li>
+                <li><strong>推測補完の禁止（安全ルール）</strong>：動画が途中で切れている場合や不鮮明な箇所はAIが推測で補わず、読み取れた範囲のみを出力して注記します。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="accordion" id="acc-3-2">
+            <button type="button" class="accordion__trigger" aria-expanded="false" aria-controls="body-3-2">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">STEP 2</span>
+                <span class="accordion__title">FrameSnap（ローカルHTMLスクショ一括抽出ツール）</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-3-2">
+              <p><code>manual-step2-frame-snap.html</code> 単体で動作するローカルWebツールです。ステップ1と同じ元動画とタイムスタンプ一覧を渡すだけで、必要な静止画を一気に取得できます。</p>
+              <ul>
+                <li><strong>タイムスタンプ一括解析・再生位置追加</strong>：貼り付けた一覧の有効・無効件数を即時判定。動画プレーヤー上で一時停止し「現在位置をリストに追加」する機能も備えています。</li>
+                <li><strong>マルチフォーマット出力</strong>：PNG / JPEG / WebP 形式で一括切り出しができ、ZIP一括ダウンロードに加えて社内ネットワーク制限時向けの「個別連続DL」にも対応しています。</li>
+                <li><strong>±0.5秒のワンクリック微調整</strong>：各画像カードおよび拡大画面から、ファイル名や描画済みの手動赤枠を引き継いだまま前後0.5秒のコマを即座に撮り直せます。</li>
+                <li><strong>手動赤枠エディタ</strong>：画像クリックで編集画面が開き、マウスドラッグで白縁取り付きの赤枠を複数描画可能（太さ3段階切替・1つ戻す・全消去・前後の画像へ連続移動）。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="accordion" id="acc-3-3">
+            <button type="button" class="accordion__trigger" aria-expanded="false" aria-controls="body-3-3">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">STEP 3</span>
+                <span class="accordion__title">自動赤枠付きWord生成スキル（v1.0）</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-3-3">
+              <p>呼び出し名 <code>manual-step3-word-builder</code> として登録するスキルです。手順書とスクショ画像を受け取り、Gemini内部のPythonを実行してWordを組み立てます。</p>
+              <ul>
+                <li><strong>見やすい固定配置順</strong>：各ステップを「見出し → スクリーンショット画像（中央揃え・幅約5.8インチ）→ 操作内容 → ポイント／補足」の順に配置し、本文中のタイムスタンプ欄は自動で除外します。</li>
+                <li><strong>AIによる自動赤枠（アノテーション）</strong>：「クリック」「入力」など操作対象があるステップのみを判別し、正規化座標（画像の左上を0、右下を1000として位置を指定する方式）で座標を特定して白縁付き赤枠を描画します。「待つ」「確認する」だけの工程は元画像のまま配置します。</li>
+                <li><strong>10枚添付上限への分割対応</strong>：画像が11枚以上の場合は、まず10枚を送って待機させ、2回目で残りを送信する分割ルールを組み込んでいます。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="accordion" id="acc-3-4">
+            <button type="button" class="accordion__trigger" aria-expanded="false" aria-controls="body-3-4">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">実機検証</span>
+                <span class="accordion__title">2026年11月時点のGemini最新仕様ファクトチェック</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-3-4">
+              <p>構築にあたり、2026年11月時点のブラウザ版Geminiにおける以下の実機仕様を検証し、設計へ反映しました。</p>
+              <ul>
+                <li><strong>直接Word出力機能の扱い</strong>：2026年4月に公式の直接Word出力が提供されましたが、文章と表の生成が中心のため、手元画像の位置指定挿入には引き続きPython実行が有効です。</li>
+                <li><strong>「Gem」から「スキル」への移行</strong>：個人アカウントでは2026年11月17日に従来のGemが読み取り専用となりスキルへ移行中（12月17日完全終了）。法人・学校向けWorkspaceは2027年3月以降（教育機関は6月以降）移行予定のため、両方の登録手順を整備しました。</li>
+                <li><strong>自律タスク機能と3分割の必要性</strong>：個人向けには自律実行機能「タスク（Task）」も提供されていますが、動画ファイルからPython側へ直接コマ切り出しできない制限は変わらないため、3ステップ分割が依然として最も確実です。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================
+           SECTION 4: UI / UX の工夫
+      ================================ -->
+      <section class="spec-section" id="sec-4" aria-labelledby="title-4">
+        <div class="section-header">
+          <span class="section-num">04</span>
+          <h2 class="section-title" id="title-4">UI / UX・現場配慮の工夫</h2>
+        </div>
+
+        <div class="section-body">
+          <div class="accordion is-open" id="acc-4-1">
+            <button type="button" class="accordion__trigger" aria-expanded="true" aria-controls="body-4-1">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">登録性</span>
+                <span class="accordion__title">同名「SKILL.md」を混同しないZIPのままアップロード設計</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-4-1">
+              <p>Geminiのスキル仕様上、スキル定義ファイル名はどちらも厳密に <code>SKILL.md</code> に固定する必要があります。同じファイル名でPC上に並べると非エンジニアの方が混同しやすく、中身を開いてコピペする手間も負担になります。</p>
+              <p>そこで、用途別の名前を付けたZIPファイル（<code>manual-step1-video-analysis.zip</code> / <code>manual-step3-word-builder.zip</code>）として格納し、<strong>解凍せずそのまま1クリックでGeminiへアップロードできる構成</strong>にしました（呼び出し名も半角小文字とハイフンのみ・64文字以内の公式ルールに準拠）。</p>
+            </div>
+          </div>
+
+          <div class="accordion" id="acc-4-2">
+            <button type="button" class="accordion__trigger" aria-expanded="false" aria-controls="body-4-2">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">精度向上</span>
+                <span class="accordion__title">「自動＋手動」ハイブリッド赤枠と±0.5秒の微調整</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-4-2">
+              <p>AI任せの赤枠だけでは「わずかに別のボタンを囲ってしまう」「操作前の画面を切り出してしまった」という手戻りが起きがちです。</p>
+              <p>本設計では、ステップ2のFrameSnap上で<strong>「-0.5秒」「+0.5秒」ボタンによる即時撮り直し</strong>（既存の赤枠も自動引き継ぎ）と<strong>手動での赤枠描画</strong>を行えるようにし、さらにステップ3のAI自動赤枠でも「操作対象がない手順は元画像のままにする」ルールを組み合わせることで、見やすく精度の高い仕上がりを実現しています。</p>
+            </div>
+          </div>
+
+          <div class="accordion" id="acc-4-3">
+            <button type="button" class="accordion__trigger" aria-expanded="false" aria-controls="body-4-3">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">継続性</span>
+                <span class="accordion__title">作業を止めない代替手段と社内環境制限への配慮</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-4-3">
+              <ul>
+                <li><strong>ZIP部品が読めない社内ネットワークへの対応</strong>：企業のセキュリティ制限等で外部のJSZipが読み込めない場合でも、ブラウザ標準機能だけで1枚ずつ連続保存できる「個別連続DL」ボタンを実装しています。</li>
+                <li><strong>無料枠の上限に達した場合の対処</strong>：Geminiの無料枠（5時間ごとの計算量上限）に達したりエラーが続いたりした場合は、ステップ3での再試行を諦め、ステップ1のGoogleドキュメントへステップ2のローカル画像を直接ドラッグ＆ドロップで貼り付ける確実な代替手段を用意しています。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================
+           SECTION 5: 技術的工夫
+      ================================ -->
+      <section class="spec-section" id="sec-5" aria-labelledby="title-5">
+        <div class="section-header">
+          <span class="section-num">05</span>
+          <h2 class="section-title" id="title-5">技術的工夫</h2>
+        </div>
+
+        <div class="section-body">
+          <div class="accordion is-open" id="acc-5-1">
+            <button type="button" class="accordion__trigger" aria-expanded="true" aria-controls="body-5-1">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">ローカル処理</span>
+                <span class="accordion__title">Canvas抽出によるAI利用枠の節約とUI品質の固定</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-5-1">
+              <p>バイブコーディング（AIへの指示だけでアプリを作る手法）で毎回ツールを生成させると、毎回UIの見た目が変わり、無料アカウントの計算枠も消費してしまいます。そこで、FrameSnapは<strong>検証済みの単一HTMLファイルとしてローカルに固定保存して使い回す運用</strong>としました。</p>
+              <p>ブラウザ内で動画をタイムスタンプ指定位置へシーク（再生位置の移動）し、Canvas（描画領域）へ実解像度のまま転写して画像化する仕組みにより、サーバー通信ゼロ・コストゼロで高速な一括抽出を実現しています。</p>
+            </div>
+          </div>
+
+          <div class="accordion" id="acc-5-2">
+            <button type="button" class="accordion__trigger" aria-expanded="false" aria-controls="body-5-2">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">安定制御</span>
+                <span class="accordion__title">Word出力と自動赤枠を安定させるプロンプト制御</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-5-2">
+              <ul>
+                <li><strong>実ファイル名との自動照合</strong>：GeminiのPython環境では添付画像が <code>input_file_0.png</code> 等の連番名に変わるため、スクリプト内で必ずフォルダ内の実ファイルを一覧取得してからステップと紐付けるよう制御しています。</li>
+                <li><strong>コード提示止まり・質問返し防止</strong>：手順書と画像が揃っている場合は確認質問を挟まず即座にPython実行へ移り、必ずダウンロード可能なWordを書き出すよう明文化しています。</li>
+                <li><strong>エラー時のフェイルセーフ（安全策）</strong>：<code>Pillow</code> の画像処理が利用できない環境や描画エラー発生時は、赤枠工程のみをスキップして元画像をそのままWordへ挿入し、作業完了を優先します。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="accordion" id="acc-5-3">
+            <button type="button" class="accordion__trigger" aria-expanded="false" aria-controls="body-5-3">
+              <div class="accordion__trigger-left">
+                <span class="accordion__tag">汎用性</span>
+                <span class="accordion__title">他AIエージェント環境（Claude Code / Codex / Antigravity）への流用性</span>
+              </div>
+              <svg class="accordion__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="accordion__body" id="body-5-3">
+              <p>本構成のスキルは主要なAIエージェント共通の <code>SKILL.md</code>（Agent Skills規格）形式で記述しているため、ZIPを解凍して配置すればClaude Code・Codex・Antigravity等でも流用可能です。</p>
+              <ul>
+                <li><strong>ステップ3（Word生成）</strong>：画像認識とPython実行が可能な環境であれば、10枚添付制限を気にせずほぼそのまま動作します。</li>
+                <li><strong>ステップ1（動画分析）</strong>：動画ファイルの直接読み込みに対応したモデルが前提となるため、非対応の環境では事前にFFmpeg（動画・音声処理ツール）等で画像や音声へ分解する前処理が必要になります。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================
+           SECTION 6: 処理フロー
+      ================================ -->
+      <section class="spec-section" id="sec-6" aria-labelledby="title-6">
+        <div class="section-header">
+          <span class="section-num">06</span>
+          <h2 class="section-title" id="title-6">処理フロー</h2>
+        </div>
+
+        <div class="section-body">
+          <div class="flow">
+            <div class="flow-step">
+              <div class="flow-step__left">
+                <div class="flow-step__num">1</div>
+                <div class="flow-step__line"></div>
+              </div>
+              <div class="flow-step__content">
+                <div class="flow-step__title">動画解析とタイムスタンプ生成（ステップ1）</div>
+                <div class="flow-step__desc">5分以内の操作動画をGeminiへ渡し、初心者向けの手順書とコピペ用のタイムスタンプ一覧をテキスト生成します。</div>
+              </div>
+            </div>
+
+            <div class="flow-step">
+              <div class="flow-step__left">
+                <div class="flow-step__num">2</div>
+                <div class="flow-step__line"></div>
+              </div>
+              <div class="flow-step__content">
+                <div class="flow-step__title">ローカル環境での画像一括抽出（ステップ2）</div>
+                <div class="flow-step__desc">PC内のローカルHTMLツールに元動画と時刻一覧を読み込み、ブラウザ内だけで静止画を一括抽出。必要に応じて±0.5秒の微調整と手動赤枠を加えます。</div>
+              </div>
+            </div>
+
+            <div class="flow-step">
+              <div class="flow-step__left">
+                <div class="flow-step__num">3</div>
+                <div class="flow-step__line"></div>
+              </div>
+              <div class="flow-step__content">
+                <div class="flow-step__title">自動赤枠描画とWord統合（ステップ3）</div>
+                <div class="flow-step__desc">手順書と静止画をGeminiへ渡し、Python実行によって操作対象へ自動赤枠を描画したうえで各見出し直下へ画像を配置します。</div>
+              </div>
+            </div>
+
+            <div class="flow-step">
+              <div class="flow-step__left">
+                <div class="flow-step__num">4</div>
+                <div class="flow-step__line"></div>
+              </div>
+              <div class="flow-step__content">
+                <div class="flow-step__title">Wordの出力とドキュメント化</div>
+                <div class="flow-step__desc">画像と赤枠が組み込まれたWordを出力します。Googleドキュメントとして扱う場合は、ドライブ上で形式変換して仕上げます。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================
+           SECTION 7: おわりに
+      ================================ -->
+      <section class="spec-section" id="sec-7" aria-labelledby="title-7">
+        <div class="section-header">
+          <span class="section-num">07</span>
+          <h2 class="section-title" id="title-7">おわりに</h2>
+        </div>
+
+        <div class="section-body">
+          <div class="conclusion-card">
+            <p>追加費用やAIエージェント環境がなくても、「録画動画 → 手順書＋時刻一覧 → ローカル一括スクショ → 赤枠付きWord」という実務フローを無料版Geminiだけで回せることを実証できました。特に画像切り出しをローカルHTMLに分離したことで、無料枠の節約とセキュリティ面の安心感を両立できた点が大きな収穫です。</p>
+            <p>一方で、Wordなどのドキュメント形式では動画そのものを埋め込めない点や、ステップ3で画像を再アップロードする手間が残る点も見えてきました。ここで得られた設計知見をもとに、今後は動画表現を扱えるスライド形式や、ローカル側で文章と画像を直接統合できる仕組みへ発展させていく方針です。</p>
+          </div>
+        </div>
+      </section>
+
+    </main><!-- /content -->
+
+    <!-- PAGE FOOTER -->
+    <footer class="page-footer" role="contentinfo">
+      <span>&copy; 2026 深森呼吸</span>
+      <span>本資料の転載・複製・改変を禁止します</span>
+    </footer>
+
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<script>
+  // ======================================================
+  // ACCORDION
+  // ======================================================
+  document.querySelectorAll('.accordion__trigger').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const accordion = btn.closest('.accordion');
+      const isOpen = accordion.classList.contains('is-open');
+      accordion.classList.toggle('is-open', !isOpen);
+      btn.setAttribute('aria-expanded', String(!isOpen));
+    });
+  });
+
+  // ======================================================
+  // READING PROGRESS BAR
+  // ======================================================
+  const progressBar = document.getElementById('progressBar');
+  function updateProgressBar() {
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = docHeight > 0 ? Math.min(100, (scrollTop / docHeight) * 100) : 0;
+    progressBar.style.width = progress + '%';
+  }
+
+  // ======================================================
+  // SIDEBAR ACTIVE HIGHLIGHT
+  // ======================================================
+  const sections = Array.from(document.querySelectorAll('.spec-section[id]'));
+  const navItems = document.querySelectorAll('.nav__item[id]');
+
+  function updateActiveSection() {
+    let currentId = '';
+    const scrollY = window.scrollY;
+    const windowHeight = window.innerHeight;
+    const docHeight = document.documentElement.scrollHeight;
+
+    if (scrollY + windowHeight >= docHeight - 5) {
+      if (sections.length > 0) {
+        currentId = sections[sections.length - 1].id.replace('sec-', '');
+      }
+    } else {
+      const offset = 150;
+      for (const section of sections) {
+        if (section.offsetTop - offset <= scrollY) {
+          currentId = section.id.replace('sec-', '');
+        } else {
+          break;
+        }
+      }
+    }
+
+    if (currentId) {
+      navItems.forEach((item) => item.classList.remove('is-active'));
+      const active = document.getElementById('nav-' + currentId);
+      if (active) active.classList.add('is-active');
+    }
+  }
+
+  // ======================================================
+  // MOBILE UI CONTROL
+  // ======================================================
+  const sidebar = document.getElementById('sidebar');
+  const overlay = document.getElementById('overlay');
+  const toggle = document.getElementById('menuToggle');
+  const scrollTopBtn = document.getElementById('scrollTopBtn');
+  const isMobile = () => window.innerWidth <= 767;
+
+  function setDrawerOpen(open) {
+    sidebar.classList.toggle('is-open', open);
+    overlay.classList.toggle('is-active', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? '目次を閉じる' : '目次を開く');
+  }
+
+  toggle.addEventListener('click', () => {
+    const isOpen = sidebar.classList.contains('is-open');
+    setDrawerOpen(!isOpen);
+  });
+
+  overlay.addEventListener('click', () => setDrawerOpen(false));
+
+  document.querySelectorAll('.nav__item').forEach((item) => {
+    item.addEventListener('click', () => {
+      if (isMobile()) setDrawerOpen(false);
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && sidebar.classList.contains('is-open')) {
+      setDrawerOpen(false);
+    }
+  });
+
+  function updateScrollTopVisibility() {
+    if (isMobile()) {
+      scrollTopBtn.classList.toggle('is-visible', window.scrollY > 200);
+    } else {
+      scrollTopBtn.classList.remove('is-visible');
+    }
+  }
+
+  scrollTopBtn.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  window.addEventListener('scroll', () => {
+    updateProgressBar();
+    updateActiveSection();
+    updateScrollTopVisibility();
+  }, { passive: true });
+
+  window.addEventListener('resize', () => {
+    if (!isMobile()) setDrawerOpen(false);
+    updateScrollTopVisibility();
+  });
+
+  updateProgressBar();
+  updateActiveSection();
+  updateScrollTopVisibility();
+</script>
+
+</body>
+</html>
